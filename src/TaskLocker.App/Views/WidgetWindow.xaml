@@ -257,6 +257,9 @@
                     <CheckBox Content="Khởi động cùng Windows (chạy ngầm ở khay)" IsChecked="{Binding AutoStart}" Margin="0,2" />
                     <TextBlock Text="{Binding AutoStartError}" Visibility="{Binding AutoStartError, Converter={StaticResource EmptyToCollapsed}}" Style="{StaticResource Caption}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
                     <CheckBox Content="Luôn nổi trên cùng" IsChecked="{Binding AlwaysOnTop}" Margin="0,2" />
+                    <CheckBox Content="Hiện chỉ số trên taskbar (RAM, CPU, ổ cứng)" IsChecked="{Binding ShowTaskbarMeter}" Margin="0,2"
+                              Visibility="{Binding TaskbarMeterSupported, Converter={StaticResource BoolToVisibility}}" />
+                    <TextBlock Text="{Binding TaskbarMeterStatus}" Visibility="{Binding TaskbarMeterStatus, Converter={StaticResource EmptyToCollapsed}}" Style="{StaticResource Caption}" Margin="28,0,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
                     <CheckBox Content="Hỏi xác nhận trước khi dọn dẹp" IsChecked="{Binding ConfirmBeforeCleanup}" Margin="0,2" />
                     <CheckBox Content="Phím tắt Dọn dẹp dọn luôn tiến trình nền" IsChecked="{Binding HotkeyCleansBackground}" Margin="0,2" />
                     <CheckBox Content="Dọn cả chương trình dòng lệnh (node, python, dotnet…)" IsChecked="{Binding BackgroundIncludeConsolePrograms}" Margin="0,2" />

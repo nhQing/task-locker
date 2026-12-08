@@ -45,6 +45,9 @@ public sealed unsafe class TrayIcon : IDisposable
     public event EventHandler? RightClick;
     public event EventHandler? BalloonClick;
 
+    /// <summary>Explorer vừa khởi động lại (icon khay đã được thêm lại) — taskbar là cửa sổ mới.</summary>
+    public event EventHandler? TaskbarRecreated;
+
     public void Show()
     {
         var data = CreateData(Shell32.NIF_MESSAGE | Shell32.NIF_ICON | Shell32.NIF_TIP | Shell32.NIF_SHOWTIP);
@@ -92,6 +95,7 @@ public sealed unsafe class TrayIcon : IDisposable
         {
             _added = false;
             Show();
+            TaskbarRecreated?.Invoke(this, EventArgs.Empty);
             return true;
         }
 

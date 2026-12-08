@@ -17,6 +17,14 @@ internal static unsafe partial class Kernel32
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool CloseHandle(nint hObject);
 
+    /// <summary>
+    /// Thời gian CPU tích lũy (đơn vị 100 ns, cộng mọi nhân). FILETIME 8 byte đọc thẳng thành ulong.
+    /// Lưu ý: <paramref name="lpKernelTime"/> ĐÃ gồm thời gian idle.
+    /// </summary>
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetSystemTimes(out ulong lpIdleTime, out ulong lpKernelTime, out ulong lpUserTime);
+
     /// <summary>Pseudo-handle của tiến trình hiện tại (không cần CloseHandle).</summary>
     [LibraryImport("kernel32.dll")]
     internal static partial nint GetCurrentProcess();

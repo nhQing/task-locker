@@ -49,6 +49,18 @@ public sealed class SettingsViewModel : ObservableObject
         set { S.AlwaysOnTop = value; Save(); }
     }
 
+    public bool ShowTaskbarMeter
+    {
+        get => S.ShowTaskbarMeter;
+        set { S.ShowTaskbarMeter = value; Save(); _shell.ApplyTaskbarMeter(); }
+    }
+
+    public string TaskbarMeterStatus => _shell.TaskbarMeterStatus;
+
+    public bool TaskbarMeterSupported => _shell.TaskbarMeterSupported;
+
+    public void RefreshTaskbarMeterStatus() => OnPropertyChanged(nameof(TaskbarMeterStatus));
+
     public bool ConfirmBeforeCleanup
     {
         get => S.ConfirmBeforeCleanup;

@@ -4,6 +4,7 @@ using System.IO;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using TaskLocker.App.Infrastructure;
+using TaskLocker.App.Taskbar;
 using TaskLocker.App.ViewModels;
 using TaskLocker.App.Views;
 using TaskLocker.Core.Filtering;
@@ -55,6 +56,8 @@ internal sealed class AppController : IAppShell, IDisposable
     private const int MenuBackground = 3;
     private const int MenuAutoStart = 10;
     private const int MenuElevate = 11;
+    private const int MenuTaskbarMeter = 12;
+    private const uint WM_SETTINGCHANGE = 0x001A;
     private const int MenuExit = 99;
     private const int MenuProfileBase = 100;
 
@@ -76,6 +79,7 @@ internal sealed class AppController : IAppShell, IDisposable
     private nint _trayHIcon;
     private HotkeyRegistrar? _hotkeys;
     private CloseGuard? _guard;
+    private TaskbarMeterController? _meter;
     private long _lastAltF4NoticeTick;
 
     public AppController(System.Windows.Application app, StartupArgs args)
@@ -158,8 +162,13 @@ internal sealed class AppController : IAppShell, IDisposable
             // có thể vẫn mang trạng thái khóa cũ.
             SyncCloseButtonsFromQuickScan(force: true);
             UpdateTrayTooltip();
+            _meter?.RefreshNow();
         };
         ApplyGuard();
+
+        _meter = new TaskbarMeterController(_runningApps, _locks, _services.Memory, _app.Dispatcher, ShowWidget, ShowTrayMenu);
+        _meter.StatusChanged += (_, _) => _viewModel.Settings.RefreshTaskbarMeterStatus();
+        ApplyTaskbarMeter();
 
         _viewModel.Settings.ShowHotkeyStatus(ApplyHotkeys());
         UpdateTrayTooltip();
@@ -266,6 +275,27 @@ internal sealed class AppController : IAppShell, IDisposable
         }
     }
 
+    public void ApplyTaskbarMeter()
+    {
+        if (_meter is null)
+        {
+            return;
+        }
+
+        if (_locks.Settings.ShowTaskbarMeter)
+        {
+            _meter.Start();
+        }
+        else
+        {
+            _meter.Stop();
+        }
+    }
+
+    public string TaskbarMeterStatus => _meter?.Status ?? string.Empty;
+
+    public bool TaskbarMeterSupported => TaskbarMeterController.IsSupported;
+
     public void SyncGuardWindows(SystemScan scan)
     {
         if (_guard is not null && _locks.Settings.GuardCloseButton)
@@ -323,6 +353,7 @@ internal sealed class AppController : IAppShell, IDisposable
         _tray.LeftClick += (_, _) => ToggleWidget();
         _tray.RightClick += (_, _) => ShowTrayMenu();
         _tray.BalloonClick += (_, _) => ShowWidget();
+        _tray.TaskbarRecreated += (_, _) => _meter?.OnTaskbarRecreated();
         _tray.Show();
         if (!_tray.IsShown)
         {
@@ -336,6 +367,13 @@ internal sealed class AppController : IAppShell, IDisposable
         {
             handled = true;
             return 0;
+        }
+
+        // Đổi theme sáng/tối của Windows → ô chỉ số đổi màu chữ theo taskbar.
+        if ((uint)msg == WM_SETTINGCHANGE && lParam != 0
+            && System.Runtime.InteropServices.Marshal.PtrToStringUni(lParam) == "ImmersiveColorSet")
+        {
+            _meter?.OnThemeChanged();
         }
 
         if (HotkeyRegistrar.TryGetHotkeyId((uint)msg, wParam, out var id))
@@ -399,6 +437,11 @@ internal sealed class AppController : IAppShell, IDisposable
 
         items.Add(TrayMenuItem.Separator);
         items.Add(new TrayMenuItem(MenuAutoStart, "Khởi động cùng Windows", IsChecked: SafeIsAutoStart()));
+        if (TaskbarMeterController.IsSupported)
+        {
+            items.Add(new TrayMenuItem(MenuTaskbarMeter, "Hiện chỉ số trên taskbar", IsChecked: settings.ShowTaskbarMeter));
+        }
+
         items.Add(new TrayMenuItem(MenuElevate, "Khởi động lại với quyền Admin", IsEnabled: !IsElevated));
         items.Add(TrayMenuItem.Separator);
         items.Add(new TrayMenuItem(MenuExit, "Thoát"));
@@ -419,6 +462,13 @@ internal sealed class AppController : IAppShell, IDisposable
                 if (_viewModel is not null)
                 {
                     _viewModel.Settings.AutoStart = !SafeIsAutoStart();
+                }
+
+                break;
+            case MenuTaskbarMeter:
+                if (_viewModel is not null)
+                {
+                    _viewModel.Settings.ShowTaskbarMeter = !settings.ShowTaskbarMeter;
                 }
 
                 break;
@@ -552,6 +602,7 @@ internal sealed class AppController : IAppShell, IDisposable
     /// <summary>Gọi khi app sắp sập: trả lại nút X cho các cửa sổ bị làm mờ.</summary>
     public void EmergencyCleanup()
     {
+        _meter?.Dispose();
         _guard?.Dispose();
         _tray?.Dispose();
     }
@@ -560,6 +611,7 @@ internal sealed class AppController : IAppShell, IDisposable
     {
         _guardTimer.Stop();
         _trimTimer.Stop();
+        _meter?.Dispose();
         _guard?.Dispose();
         _hotkeys?.Dispose();
         _tray?.Dispose();
