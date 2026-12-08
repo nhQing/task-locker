@@ -36,6 +36,11 @@ internal static class Program
             return TaskbarProbe.RunMeter(args);
         }
 
+        if (args.Contains("--bench-taskbar"))
+        {
+            return TaskbarProbe.Bench(args.Contains("--no-uia"));
+        }
+
         if (args.Contains("--taskbar"))
         {
             return TaskbarProbe.Dump();

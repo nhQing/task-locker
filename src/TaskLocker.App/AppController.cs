@@ -182,6 +182,11 @@ internal sealed class AppController : IAppShell, IDisposable
             Log.Warn("Không cập nhật được đường dẫn khởi động: " + ex.Message);
         }
 
+        // Ô chỉ số khởi tạo WPF/UI Automation trên luồng riêng và .NET còn JIT nền trong ~1 phút đầu → nhả thêm một lần
+        // các trang chỉ dùng lúc khởi động (bỏ qua nếu widget đang mở).
+        _ = Task.Delay(TimeSpan.FromSeconds(90))
+            .ContinueWith(_ => _app.Dispatcher.BeginInvoke(ScheduleTrim), TaskScheduler.Default);
+
         if (_args.StartInTray)
         {
             ScheduleTrim();

@@ -8,6 +8,7 @@ internal static unsafe partial class User32
     internal const uint WM_DESTROY = 0x0002;
     internal const uint WM_MOUSEACTIVATE = 0x0021;
     internal const uint WM_SETTINGCHANGE = 0x001A;
+    internal const uint WM_DISPLAYCHANGE = 0x007E;
     internal const uint WM_MOUSEMOVE = 0x0200;
     internal const uint WM_LBUTTONUP = 0x0202;
     internal const uint WM_RBUTTONUP = 0x0205;

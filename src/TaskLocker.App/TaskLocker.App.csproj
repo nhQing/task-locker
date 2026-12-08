@@ -16,7 +16,10 @@
     <!-- Giảm RAM khi chạy ngầm: GC workstation, không concurrent, nhả bộ nhớ về OS sớm. -->
     <ServerGarbageCollection>false</ServerGarbageCollection>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
-    <TieredPGO>true</TieredPGO>
+    <!-- App chạy ngầm lâu dài, vòng lặp nóng rất nhỏ: PGO chỉ thêm một lượt JIT có đo đạc (tốn CPU nền) mà không lợi gì. -->
+    <TieredPGO>false</TieredPGO>
+    <!-- Biên dịch sẵn mã của ta khi publish: khởi động không phải JIT, mã nằm trong trang ảnh dùng chung thay vì bộ nhớ riêng. -->
+    <PublishReadyToRun>true</PublishReadyToRun>
     <InvariantGlobalization>false</InvariantGlobalization>
     <SatelliteResourceLanguages>vi;en</SatelliteResourceLanguages>
   </PropertyGroup>

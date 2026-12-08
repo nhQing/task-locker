@@ -11,14 +11,18 @@ namespace TaskLocker.App.Taskbar;
 
 /// <summary>
 /// Điều phối ô chỉ số trên taskbar: thu thập số liệu (luồng UI chính, mỗi 2 giây), đọc ổ cứng (luồng nền, mỗi
-/// 30 giây), định vị qua UI Automation (thread pool, mỗi 3 giây + khi taskbar đổi), và tự gắn lại khi Explorer
+/// 30 giây), định vị qua UI Automation (thread pool: quét cả taskbar chỉ khi có sự kiện, khi phần tử neo/taskbar đổi — kiểm tra rẻ mỗi 2 giây — hoặc mỗi 30 giây), và tự gắn lại khi Explorer
 /// khởi động lại.
 /// </summary>
 internal sealed class TaskbarMeterController : IDisposable
 {
     private static readonly TimeSpan MetricsInterval = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan DiskInterval = TimeSpan.FromSeconds(30);
-    private const int LayoutIntervalMs = 3000;
+    /// <summary>Chu kỳ kiểm tra rẻ (vài phần tử neo + cửa sổ taskbar).</summary>
+    private const int WatchIntervalMs = 2000;
+
+    /// <summary>Quét lại cả taskbar dù không thấy gì đổi — lưới an toàn cho thay đổi mà neo không bắt được.</summary>
+    private const long FullScanIntervalMs = 30_000;
 
     private readonly RunningAppsService _apps;
     private readonly LockService _locks;
@@ -36,6 +40,10 @@ internal sealed class TaskbarMeterController : IDisposable
     private IReadOnlyList<DiskSpace> _disks = [];
     private DateTime _lastDiskRead = DateTime.MinValue;
     private int _layoutBusy;
+    private int _forceScan = 1;
+    private volatile TaskbarSnapshot? _snapshot;
+    private long _lastFullScanTick;
+    private TaskbarMeterWindow? _laidOut; // ô đã nhận bố cục gần nhất — ô mới (gắn lại) luôn được quét ngay
     private bool _wanted;
     private int _retriesLeft;
     private string _status = string.Empty;
@@ -144,7 +152,7 @@ internal sealed class TaskbarMeterController : IDisposable
         _ = RefreshDisksAsync();
         SampleAndPush();
         _metricsTimer.Start();
-        _layoutTimer.Change(0, LayoutIntervalMs);
+        _layoutTimer.Change(0, WatchIntervalMs);
     }
 
     private void OnDetached(TaskbarMeterWindow window)
@@ -166,6 +174,8 @@ internal sealed class TaskbarMeterController : IDisposable
     {
         _metricsTimer.Stop();
         _layoutTimer.Change(Timeout.Infinite, Timeout.Infinite);
+        _snapshot = null;
+        Volatile.Write(ref _forceScan, 1);
         var window = _window;
         _window = null;
         window?.Dispose();
@@ -261,9 +271,14 @@ internal sealed class TaskbarMeterController : IDisposable
 
     private void ScheduleLayoutBurst()
     {
-        // Taskbar chạy animation khi thêm/bớt nút → định vị sau 250 ms và lần nữa sau 800 ms.
-        _layoutTimer.Change(250, LayoutIntervalMs);
-        _ = Task.Delay(800).ContinueWith(_ => LayoutTick(), TaskScheduler.Default);
+        // Taskbar chạy animation khi thêm/bớt nút → quét lại sau 250 ms và lần nữa sau 800 ms.
+        Volatile.Write(ref _forceScan, 1);
+        _layoutTimer.Change(250, WatchIntervalMs);
+        _ = Task.Delay(800).ContinueWith(_ =>
+        {
+            Volatile.Write(ref _forceScan, 1);
+            LayoutTick();
+        }, TaskScheduler.Default);
     }
 
     private void LayoutTick()
@@ -275,9 +290,26 @@ internal sealed class TaskbarMeterController : IDisposable
 
         try
         {
-            if (_window is { } window && TaskbarLocator.Locate() is { } snapshot)
+            if (_window is not { } window)
+            {
+                return;
+            }
+
+            // Quét cả taskbar (UIA, tốn CPU của cả Explorer) chỉ khi: có sự kiện, neo/taskbar đổi, hoặc đã 30 giây.
+            var now = Environment.TickCount64;
+            var force = (Interlocked.Exchange(ref _forceScan, 0) == 1) | !ReferenceEquals(_laidOut, window);
+            if (!force && _snapshot is { } current && now - _lastFullScanTick < FullScanIntervalMs
+                && !TaskbarLocator.HasChanged(current))
+            {
+                return;
+            }
+
+            _lastFullScanTick = now;
+            _snapshot = TaskbarLocator.Locate();
+            if (_snapshot is { } snapshot)
             {
                 window.UpdateLayout(snapshot);
+                _laidOut = window;
             }
         }
         finally

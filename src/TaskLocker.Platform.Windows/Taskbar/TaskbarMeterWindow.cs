@@ -48,6 +48,7 @@ public sealed unsafe class TaskbarMeterWindow : IDisposable
     private bool _trackingMouse;
     private bool _hovered;
     private string _lastFrameKey = string.Empty;
+    private (int X, int Y, int Width, int Height) _lastBounds;
     private int _stickyDpi;
     private int _stickyFull;
     private int _stickyCompact;
@@ -249,6 +250,7 @@ public sealed unsafe class TaskbarMeterWindow : IDisposable
 
             Instances.TryRemove(hwnd, out _);
             _hwnd = 0;
+            _renderer?.Dispose();
             _renderer = null;
 
             // Bộ vẽ WPF đã tạo Dispatcher cho luồng này — dọn nó trước khi luồng kết thúc.
@@ -321,6 +323,12 @@ public sealed unsafe class TaskbarMeterWindow : IDisposable
             {
                 TaskbarChanged?.Invoke(this, EventArgs.Empty);
                 return 0;
+            }
+
+            // Đổi cài đặt taskbar (căn trái/giữa, ẩn Widgets…) hoặc màn hình/độ phân giải → bố cục taskbar đổi.
+            if (msg is User32.WM_SETTINGCHANGE or User32.WM_DISPLAYCHANGE)
+            {
+                TaskbarChanged?.Invoke(this, EventArgs.Empty);
             }
 
             if (msg == User32.WM_DESTROY)
@@ -444,9 +452,16 @@ public sealed unsafe class TaskbarMeterWindow : IDisposable
 
         var origin = new User32.POINT { X = placement.Left, Y = snapshot.Top };
         User32.ScreenToClient(_taskbar, ref origin);
-        User32.SetWindowPos(
-            hwnd, User32.HWND_TOP, origin.X, origin.Y, placement.Width, snapshot.Height,
-            User32.SWP_NOACTIVATE | User32.SWP_SHOWWINDOW);
+        var bounds = (origin.X, origin.Y, placement.Width, snapshot.Height);
+
+        // Chỉ đặt lại vị trí khi thật sự đổi (hoặc bị ẩn / bị cửa sổ con khác của Explorer đè lên).
+        if (bounds != _lastBounds || !User32.IsWindowVisible(hwnd) || User32.GetWindow(hwnd, User32.GW_HWNDPREV) != 0)
+        {
+            User32.SetWindowPos(
+                hwnd, User32.HWND_TOP, origin.X, origin.Y, placement.Width, snapshot.Height,
+                User32.SWP_NOACTIVATE | User32.SWP_SHOWWINDOW);
+            _lastBounds = bounds;
+        }
 
         IReadOnlyList<IReadOnlyList<MeterSegment>> lines = placement.Mode == MeterMode.Full
             ? [content.Line1, content.Line2]
@@ -458,7 +473,7 @@ public sealed unsafe class TaskbarMeterWindow : IDisposable
             return;
         }
 
-        using var bitmap = _renderer.RenderMeter(lines, placement.Width, snapshot.Height, snapshot.Dpi, _theme, _hovered);
+        var bitmap = _renderer.RenderMeter(lines, placement.Width, snapshot.Height, snapshot.Dpi, _theme, _hovered);
         if (bitmap is not null && Present(hwnd, bitmap, position: null))
         {
             _lastFrameKey = frameKey;

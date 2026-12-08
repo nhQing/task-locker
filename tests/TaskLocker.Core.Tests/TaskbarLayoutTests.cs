@@ -64,4 +64,39 @@ public class TaskbarLayoutTests
     [Fact]
     public void Place_ZeroWidths_Hidden() =>
         Assert.Equal(MeterMode.Hidden, TaskbarLayout.Place(0, 1920, Centered(), 0, 0).Mode);
+
+    // ---- Anchors: phần tử quyết định vị trí ô — chỉ cần theo dõi chúng thay vì quét lại cả taskbar ----
+
+    [Fact]
+    public void Anchors_Centered_AreWidgetsAndNearestRightElement() =>
+        Assert.Equal([1, 3], TaskbarLayout.Anchors(0, 1920, Centered()).Order());
+
+    [Fact]
+    public void Anchors_IncludeNearestLeftObstacle()
+    {
+        TaskbarElement[] elements =
+        [
+            Frame,
+            new(1300, 1340, "App1", false),
+            new(1400, 1440, "App2", false),
+            new(1500, 1640, "WidgetsButton", false),
+            new(1653, 1685, "SystemTrayIcon", false),
+        ];
+        Assert.Equal([2, 3, 4], TaskbarLayout.Anchors(0, 1920, elements).Order());
+    }
+
+    [Fact]
+    public void Anchors_SkipOwnElementAndWidgetsChildren()
+    {
+        var withSelf = Centered().Append(new TaskbarElement(166, 366, "", IsOwn: true)).ToArray();
+        Assert.Equal([1, 3], TaskbarLayout.Anchors(0, 1920, withSelf).Order());
+    }
+
+    [Fact]
+    public void Anchors_NoWidgets_AreLeftmostElement() =>
+        Assert.Equal([1], TaskbarLayout.Anchors(0, 1920, [Frame, Start, Tray]));
+
+    [Fact]
+    public void Anchors_Empty_WhenNoCandidates() =>
+        Assert.Empty(TaskbarLayout.Anchors(0, 1920, [Frame]));
 }
