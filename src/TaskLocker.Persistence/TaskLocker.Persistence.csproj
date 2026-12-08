@@ -1,0 +1,13 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Persistence = lưu cấu hình ra JSON. Không phụ thuộc Windows → test được ở mọi nơi. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>TaskLocker.Persistence</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TaskLocker.Core\TaskLocker.Core.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,34 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>TaskLocker.App</RootNamespace>
+    <AssemblyName>TaskLocker</AssemblyName>
+    <ApplicationIcon>Assets\TaskLocker.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>1.0.0</Version>
+    <Description>Khóa ứng dụng đang chạy và dọn dẹp phần còn lại chỉ với một cú bấm.</Description>
+    <Copyright>TaskLocker</Copyright>
+    <!-- WPF0001: Application.ThemeMode (Fluent theme) vẫn được đánh dấu experimental. -->
+    <NoWarn>$(NoWarn);WPF0001;CA1305</NoWarn>
+    <!-- Giảm RAM khi chạy ngầm: GC workstation, không concurrent, nhả bộ nhớ về OS sớm. -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>true</TieredPGO>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <SatelliteResourceLanguages>vi;en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\TaskLocker-256.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TaskLocker.Core\TaskLocker.Core.csproj" />
+    <ProjectReference Include="..\TaskLocker.Persistence\TaskLocker.Persistence.csproj" />
+    <ProjectReference Include="..\TaskLocker.Platform.Windows\TaskLocker.Platform.Windows.csproj" />
+  </ItemGroup>
+
+</Project>

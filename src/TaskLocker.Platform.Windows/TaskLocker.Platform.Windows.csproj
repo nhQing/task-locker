@@ -1,0 +1,18 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Platform.Windows = Infrastructure: implement các interface của Core bằng Win32 API.
+    Dùng [LibraryImport] (source-generated P/Invoke) thay cho [DllImport]:
+    marshalling sinh lúc compile → khởi động nhanh hơn, tương thích trimming/NativeAOT.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>TaskLocker.Platform.Windows</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TaskLocker.Core\TaskLocker.Core.csproj" />
+  </ItemGroup>
+
+</Project>

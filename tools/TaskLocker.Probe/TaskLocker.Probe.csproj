@@ -1,0 +1,20 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Công cụ dòng lệnh để kiểm tra Core Engine trên máy thật, trước khi có UI.
+    UseWPF chỉ để dùng PngBitmapEncoder xuất icon ra file PNG — đúng đường chuyển đổi
+    Pbgra32 → BitmapSource mà widget WPF sẽ dùng sau này.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>TaskLocker.Probe</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TaskLocker.Core\TaskLocker.Core.csproj" />
+    <ProjectReference Include="..\..\src\TaskLocker.Platform.Windows\TaskLocker.Platform.Windows.csproj" />
+  </ItemGroup>
+
+</Project>

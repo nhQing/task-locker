@@ -1,0 +1,10 @@
+bin/
+obj/
+.vs/
+*.user
+TestResults/
+probe-icons/
+publish/
+*.bak
+
+.superpowers/

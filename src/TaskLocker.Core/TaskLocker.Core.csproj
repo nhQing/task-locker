@@ -1,0 +1,13 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Core = Domain + Application logic.
+    Cố ý target net10.0 (KHÔNG phải net10.0-windows): tầng này không được biết gì về Win32,
+    nhờ vậy toàn bộ logic lọc/gom nhóm có thể unit-test trên bất kỳ máy nào.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>TaskLocker.Core</RootNamespace>
+  </PropertyGroup>
+
+</Project>
