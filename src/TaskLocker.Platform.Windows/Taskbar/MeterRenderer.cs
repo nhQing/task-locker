@@ -1,3 +1,4 @@
+using TaskLocker.Core.Models;
 using TaskLocker.Core.Monitoring;
 using TaskLocker.Platform.Windows.Interop;
 
@@ -43,12 +44,14 @@ internal sealed unsafe class MeterRenderer : IDisposable
     private const int BaseFontPixels = 12;
 
     private readonly nint _measureDc;
+    private readonly MeterIconSet? _icons;
     private nint _font;
     private int _fontDpi;
     private int _lineHeight;
 
-    public MeterRenderer()
+    public MeterRenderer(MeterIconSet? icons = null)
     {
+        _icons = icons;
         _measureDc = Gdi32.CreateCompatibleDC(0);
     }
 
@@ -68,7 +71,7 @@ internal sealed unsafe class MeterRenderer : IDisposable
             var width = 0;
             foreach (var segment in line)
             {
-                width += TextWidth(_measureDc, segment.Text);
+                width += SegmentWidth(_measureDc, segment, dpi);
             }
 
             widest = Math.Max(widest, width);
@@ -120,13 +123,26 @@ internal sealed unsafe class MeterRenderer : IDisposable
 
         // 1) Vẽ mặt nạ chữ, ghi lại vùng + màu của từng đoạn.
         var runs = new List<(int X, int Y, int Width, uint Color)>();
+        var iconRuns = new List<(int X, int Y, AppIcon Icon)>();
+        var iconSize = IconSize(dpi);
         var y = (height - (lines.Count * _lineHeight)) / 2;
         foreach (var line in lines)
         {
             var x = paddingX;
             foreach (var segment in line)
             {
-                var w = TextWidth(dc, segment.Text);
+                var w = SegmentWidth(dc, segment, dpi);
+                if (segment.Icon != MeterIcon.None)
+                {
+                    if (_icons?.Get(segment.Icon, iconSize) is { } icon)
+                    {
+                        iconRuns.Add((x, y + ((_lineHeight - iconSize) / 2), icon));
+                    }
+
+                    x += w;
+                    continue;
+                }
+
                 if (segment.Text.Length > 0)
                 {
                     Gdi32.TextOut(dc, x, y, segment.Text, segment.Text.Length);
@@ -170,6 +186,11 @@ internal sealed unsafe class MeterRenderer : IDisposable
                     }
                 }
             }
+        }
+
+        foreach (var (ix, iy, icon) in iconRuns)
+        {
+            DrawIcon(pixels, width, height, ix, iy, icon, iconSize);
         }
 
         if (cornerRadius > 0)
@@ -226,6 +247,53 @@ internal sealed unsafe class MeterRenderer : IDisposable
         var buffer = stackalloc char[64];
         var length = Gdi32.GetTextFace(dc, 64, buffer);
         return length > 0 && new string(buffer, 0, Math.Max(0, length - 1)).StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Cạnh icon: 16px ở 100% DPI, không cao hơn dòng chữ.</summary>
+    private int IconSize(int dpi) => Math.Min(_lineHeight, ((16 * dpi) + 48) / 96);
+
+    private int SegmentWidth(nint dc, MeterSegment segment, int dpi) => segment.Icon == MeterIcon.None
+        ? TextWidth(dc, segment.Text)
+        : _icons is null ? 0 : IconSize(dpi);
+
+    /// <summary>
+    /// Vẽ icon Pbgra32 lên nền premultiplied (phép "over"); lấy mẫu gần nhất nếu bản giải mã lớn hơn <paramref name="size"/>.
+    /// </summary>
+    private static void DrawIcon(Span<uint> pixels, int width, int height, int left, int top, AppIcon icon, int size)
+    {
+        for (var y = 0; y < size; y++)
+        {
+            var py = top + y;
+            if (py < 0 || py >= height)
+            {
+                continue;
+            }
+
+            var sy = y * icon.Height / size;
+            for (var x = 0; x < size; x++)
+            {
+                var px = left + x;
+                if (px < 0 || px >= width)
+                {
+                    continue;
+                }
+
+                var si = ((sy * icon.Width) + (x * icon.Width / size)) * 4;
+                uint sa = icon.Pixels[si + 3];
+                if (sa == 0)
+                {
+                    continue;
+                }
+
+                var d = pixels[(py * width) + px];
+                var inv = 255 - sa;
+                var b = icon.Pixels[si] + ((d & 0xFF) * inv / 255);
+                var g = icon.Pixels[si + 1] + (((d >> 8) & 0xFF) * inv / 255);
+                var r = icon.Pixels[si + 2] + (((d >> 16) & 0xFF) * inv / 255);
+                var a = sa + (((d >> 24) & 0xFF) * inv / 255);
+                pixels[(py * width) + px] = (a << 24) | (r << 16) | (g << 8) | b;
+            }
+        }
     }
 
     private static int TextWidth(nint dc, string text) =>

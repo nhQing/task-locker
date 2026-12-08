@@ -31,6 +31,7 @@ public sealed unsafe class TaskbarMeterWindow : IDisposable
     [ThreadStatic]
     private static TaskbarMeterWindow? t_creating;
 
+    private readonly MeterIconSet _icons;
     private readonly object _gate = new();
     private MeterContent? _pendingContent;
     private TaskbarSnapshot? _pendingSnapshot;
@@ -62,6 +63,9 @@ public sealed unsafe class TaskbarMeterWindow : IDisposable
         ArgumentNullException.ThrowIfNull(theme);
         _pendingTheme = theme;
         _theme = theme;
+
+        // Giải mã icon ngay trên luồng gọi (có WPF/WIC), để luồng của ô không phải dựng WPF Dispatcher.
+        _icons = MeterIconSet.LoadEmbedded();
     }
 
     public event EventHandler? LeftClick;
@@ -175,7 +179,7 @@ public sealed unsafe class TaskbarMeterWindow : IDisposable
             }
 
             EnsureClassRegistered();
-            _renderer = new MeterRenderer();
+            _renderer = new MeterRenderer(_icons);
             var instance = Kernel32.GetModuleHandle(null);
 
             t_creating = this;

@@ -17,6 +17,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Icon RAM / CPU / App của ô chỉ số trên taskbar (512px, thu nhỏ lúc chạy). -->
+    <EmbeddedResource Include="Taskbar\Icons\*.png" LogicalName="TaskLocker.Taskbar.%(Filename).png" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\TaskLocker.Core\TaskLocker.Core.csproj" />
   </ItemGroup>
 

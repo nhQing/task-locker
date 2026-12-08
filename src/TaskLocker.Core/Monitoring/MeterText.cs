@@ -12,7 +12,20 @@ public enum MeterTone
     Critical,
 }
 
-public sealed record MeterSegment(string Text, MeterTone Tone);
+/// <summary>Icon nhỏ đứng trước số liệu (thay cho nhãn chữ RAM/CPU/App).</summary>
+public enum MeterIcon
+{
+    None,
+    Ram,
+    Cpu,
+    Apps,
+}
+
+/// <summary>Một đoạn chữ, hoặc một icon khi <see cref="Icon"/> khác None (lúc đó <see cref="Text"/> rỗng).</summary>
+public sealed record MeterSegment(string Text, MeterTone Tone, MeterIcon Icon = MeterIcon.None)
+{
+    public static MeterSegment FromIcon(MeterIcon icon) => new(string.Empty, MeterTone.Label, icon);
+}
 
 /// <summary>Nội dung ô taskbar: hai dòng (Line1 cũng là bản gọn 1 dòng) và các dòng tooltip.</summary>
 public sealed record MeterContent(
@@ -34,11 +47,16 @@ public static class MeterText
         var ram = metrics.RamPercent;
         var line1 = new List<MeterSegment>
         {
-            new("RAM ", MeterTone.Label),
+            MeterSegment.FromIcon(MeterIcon.Ram),
+            new(" ", MeterTone.Label),
             new(Percent(ram), UsageTone(ram)),
-            new("   CPU ", MeterTone.Label),
+            new("   ", MeterTone.Label),
+            MeterSegment.FromIcon(MeterIcon.Cpu),
+            new(" ", MeterTone.Label),
             metrics.CpuPercent is { } cpu ? new(Percent(cpu), UsageTone(cpu)) : new("--", MeterTone.Value),
-            new("   App ", MeterTone.Label),
+            new("   ", MeterTone.Label),
+            MeterSegment.FromIcon(MeterIcon.Apps),
+            new(" ", MeterTone.Label),
             new(metrics.LockedRunningApps.ToString(Vietnamese), MeterTone.Locked),
             new("/" + metrics.RunningApps.ToString(Vietnamese), MeterTone.Value),
         };
