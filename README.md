@@ -16,20 +16,21 @@ Khóa (ghim) các ứng dụng đang chạy trên Windows 10/11 để không b�
 | **Chống tắt nhầm** | Chặn **Alt+F4** trên app đã khóa (mọi app); làm mờ **nút X** (app dùng khung chuẩn Windows) | Tùy chọn trong Cài đặt |
 | **Hồ sơ làm việc** | Nhiều bộ khóa: "Làm việc", "Giải trí"… chuyển nhanh ở góc trên hoặc menu khay | |
 | **RAM** | Ước tính RAM sẽ giải phóng trước khi dọn; đo RAM trống tăng thêm sau khi dọn | Dùng "RAM riêng" như cột Bộ nhớ của Task Manager |
+| **Chỉ số trên taskbar** | Ngay cạnh ô thời tiết: RAM %, CPU %, số app đã khóa/tổng (số khóa màu vàng), dung lượng trống ổ C, D… Rê chuột: tooltip chi tiết. Click: mở widget. Chuột phải: menu khay | Windows 11; bật/tắt trong Cài đặt hoặc menu khay. Thiếu chỗ thì thu gọn một dòng rồi tự ẩn; tự gắn lại khi Explorer khởi động lại |
 | **Khay hệ thống** | Click trái: hiện/ẩn widget. Click phải: dọn dẹp, đổi hồ sơ, khởi động cùng Windows, chạy với quyền Admin, thoát | Tự thêm lại icon khi Explorer khởi động lại |
 | **Phím tắt** | `Ctrl+Alt+X` dọn dẹp · `Ctrl+Alt+L` khóa/mở khóa cửa sổ đang dùng · `Ctrl+Alt+T` hiện/ẩn widget | Đổi được; báo khi bị app khác chiếm |
-| **Khởi động cùng Windows** | Chạy ngầm ở khay (~5–10 MB RAM) | Nhận biết cả khi bị tắt trong Task Manager → Startup apps |
+| **Khởi động cùng Windows** | Chạy ngầm ở khay (~16 MB theo cột Bộ nhớ của Task Manager, CPU ~0,2% một nhân) | Nhận biết cả khi bị tắt trong Task Manager → Startup apps |
 
 ## Cài đặt & chạy
 
-**Người dùng:** chạy `publish\TaskLocker-Setup-1.0.0.exe` (cài cho người dùng hiện tại, không cần Admin), hoặc chạy thẳng `publish\portable\TaskLocker.exe` (một file, không cần cài .NET).
+**Người dùng:** chạy `publish\TaskLocker-Setup-1.1.0.exe` (cài cho người dùng hiện tại, không cần Admin), hoặc chạy thẳng `publish\portable\TaskLocker.exe` (một file, không cần cài .NET).
 
 **Nhà phát triển:**
 
 ```powershell
 winget install Microsoft.DotNet.SDK.10        # một lần
 dotnet build
-dotnet test                                    # 88 unit test
+dotnet test                                    # 128 unit test
 dotnet run --project src\TaskLocker.App        # chạy app
 powershell -ExecutionPolicy Bypass -File build\publish.ps1   # test + publish + bộ cài
 ```
@@ -58,6 +59,7 @@ TaskLocker.slnx
 │  │  ├─ Icons/                      HICON → pixel BGRA (chỉ dùng GDI)
 │  │  ├─ Guard/                      CloseGuard: hook bàn phím chặn Alt+F4, làm mờ nút X
 │  │  ├─ Shell/                      TrayIcon (Shell_NotifyIcon viết tay, không kéo WinForms)
+│  │  ├─ Taskbar/                    Ô chỉ số: cửa sổ con của taskbar (luồng riêng), vẽ bằng WPF, định vị qua UI Automation
 │  │  ├─ Input/                      RegisterHotKey
 │  │  ├─ Ui/                         Mica, bo góc, thanh tiêu đề tối
 │  │  └─ SystemInfo/                 RAM hệ thống, khởi động cùng Windows
@@ -93,7 +95,7 @@ Thêm vào đó: danh sách tiến trình tối quan trọng (csrss, lsass, svch
 ## Kiểm thử
 
 ```powershell
-dotnet test                                                       # 88 unit test
+dotnet test                                                       # 128 unit test
 $probe = ".\tools\TaskLocker.Probe\bin\Debug\net10.0-windows\TaskLocker.Probe.exe"
 & $probe --selftest     # Kiểm thử tích hợp Win32 trên cửa sổ test riêng (không đụng app của bạn)
 & $probe                # Danh sách app (đúng những gì widget hiển thị)
@@ -101,6 +103,9 @@ $probe = ".\tools\TaskLocker.Probe\bin\Debug\net10.0-windows\TaskLocker.Probe.ex
 & $probe --background   # Ứng viên dọn nền + tiến trình được bảo vệ theo từng lý do
 & $probe --icons        # Xuất icon ra .\probe-icons\
 & $probe --bench-scan   # Đo tốc độ quét toàn hệ thống
+& $probe --taskbar      # Phần tử taskbar đọc qua UI Automation + chỗ ô chỉ số sẽ đặt
+& $probe --taskbar-meter [--opaque] [--seconds N]   # Gắn thử ô chỉ số (số liệu giả)
+& $probe --bench-taskbar [--no-uia]                 # Đo CPU (của ta và Explorer) từng việc định kỳ của ô
 ```
 
 Kịch bản kiểm tra thủ công:
@@ -119,9 +124,12 @@ Kịch bản kiểm tra thủ công:
 | | |
 |---|---|
 | Quét toàn hệ thống (cửa sổ + tiến trình + phân loại) | ~13 ms (lần đầu ~120 ms) |
-| RAM khi ẩn ở khay | 5–10 MB working set, CPU ~0 |
+| RAM khi ẩn ở khay (bật ô chỉ số) | ~16 MB private working set (cột Bộ nhớ của Task Manager), ~28 MB working set |
+| CPU khi ẩn ở khay (bật ô chỉ số) | ~0,2% một nhân (trước tối ưu: ~1,9%) |
+| Ô chỉ số: vẽ lại mỗi 2 giây | ~1,5–2 ms (dùng lại bitmap, chữ đã đo) |
+| Ô chỉ số: định vị | Kiểm tra rẻ ~0,1 ms mỗi 2 giây; quét UI Automation cả taskbar (~8 ms + ~20 ms của Explorer) chỉ khi taskbar đổi hoặc mỗi 30 giây |
 | RAM khi widget đang mở (bản cài) | ~80 MB private (nền tảng WPF chiếm phần lớn) |
-| Bộ cài / portable / framework-dependent | 43 MB / 59 MB / 0,5 MB |
+| Bộ cài / portable / framework-dependent | 44 MB / 64 MB / 0,7 MB |
 
 ## Hạn chế đã biết
 
