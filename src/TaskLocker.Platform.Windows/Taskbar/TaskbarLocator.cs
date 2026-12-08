@@ -11,6 +11,9 @@ public sealed record TaskbarSnapshot(
 {
     /// <summary>Các phần tử quyết định vị trí ô (<see cref="TaskbarLayout.Anchors"/>), giữ tham chiếu sống để kiểm tra lại rẻ.</summary>
     internal IReadOnlyList<WatchedElement> Watch { get; init; } = [];
+
+    /// <summary>Số phần tử neo đang theo dõi (0 → không kiểm tra rẻ được, phải quét lại).</summary>
+    public int AnchorCount => Watch.Count;
 }
 
 /// <param name="Element">Tham chiếu UI Automation sống (đọc lại toạ độ hiện tại bằng một lời gọi).</param>

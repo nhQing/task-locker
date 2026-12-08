@@ -151,20 +151,19 @@ public sealed unsafe class TaskbarMeterWindow : IDisposable
     public void Dispose()
     {
         _disposing = true;
-        Post(MsgClose);
-        if (_thread is { IsAlive: true } thread && thread != Thread.CurrentThread)
+
+        // Cửa sổ chưa kịp tạo (Attach hết giờ chờ) → không chờ luồng: nó tự thấy _disposing ngay khi CreateWindowEx xong
+        // và tự dọn. Chờ ở đây chỉ chặn luồng UI thêm 2 giây vô ích.
+        if (Post(MsgClose) && _thread is { IsAlive: true } thread && thread != Thread.CurrentThread)
         {
             thread.Join(2000);
         }
     }
 
-    private void Post(uint message)
+    private bool Post(uint message)
     {
         var hwnd = _hwnd;
-        if (hwnd != 0)
-        {
-            User32.PostMessage(hwnd, message, 0, 0);
-        }
+        return hwnd != 0 && User32.PostMessage(hwnd, message, 0, 0);
     }
 
     // ---- Luồng của ô --------------------------------------------------------------------
@@ -186,7 +185,7 @@ public sealed unsafe class TaskbarMeterWindow : IDisposable
 
             t_creating = this;
             _hwnd = User32.CreateWindowEx(
-                (uint)(User32.WS_EX_LAYERED | User32.WS_EX_TOOLWINDOW | User32.WS_EX_NOACTIVATE),
+                (uint)(User32.WS_EX_LAYERED | User32.WS_EX_TOOLWINDOW | User32.WS_EX_NOACTIVATE | User32.WS_EX_NOPARENTNOTIFY),
                 ClassName, "TaskLocker meter", User32.WS_CHILD | User32.WS_CLIPSIBLINGS,
                 0, 0, 1, 1, _taskbar, 0, instance, 0);
             var createError = Marshal.GetLastPInvokeError();
@@ -199,6 +198,13 @@ public sealed unsafe class TaskbarMeterWindow : IDisposable
             if (_hwnd == 0)
             {
                 fail($"Không gắn được cửa sổ vào taskbar (Win32 lỗi {createError}).");
+                return;
+            }
+
+            // Attach đã hết giờ chờ và bị Dispose trong lúc CreateWindowEx còn chạy (Explorer bận) → không ở lại làm
+            // cửa sổ ma: finally bên dưới phá cả hai cửa sổ.
+            if (_disposing)
+            {
                 return;
             }
 

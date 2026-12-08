@@ -21,9 +21,6 @@ internal sealed class TaskbarMeterController : IDisposable
     /// <summary>Chu kỳ kiểm tra rẻ (vài phần tử neo + cửa sổ taskbar).</summary>
     private const int WatchIntervalMs = 2000;
 
-    /// <summary>Quét lại cả taskbar dù không thấy gì đổi — lưới an toàn cho thay đổi mà neo không bắt được.</summary>
-    private const long FullScanIntervalMs = 30_000;
-
     private readonly RunningAppsService _apps;
     private readonly LockService _locks;
     private readonly ISystemMemory _memory;
@@ -43,6 +40,7 @@ internal sealed class TaskbarMeterController : IDisposable
     private int _forceScan = 1;
     private volatile TaskbarSnapshot? _snapshot;
     private long _lastFullScanTick;
+    private long _attachedTick;
     private TaskbarMeterWindow? _laidOut; // ô đã nhận bố cục gần nhất — ô mới (gắn lại) luôn được quét ngay
     private bool _wanted;
     private int _retriesLeft;
@@ -147,6 +145,7 @@ internal sealed class TaskbarMeterController : IDisposable
         }
 
         _window = window;
+        Volatile.Write(ref _attachedTick, Environment.TickCount64);
         _retryTimer.Stop();
         SetStatus(string.Empty);
         _ = RefreshDisksAsync();
@@ -295,11 +294,16 @@ internal sealed class TaskbarMeterController : IDisposable
                 return;
             }
 
-            // Quét cả taskbar (UIA, tốn CPU của cả Explorer) chỉ khi: có sự kiện, neo/taskbar đổi, hoặc đã 30 giây.
             var now = Environment.TickCount64;
             var force = (Interlocked.Exchange(ref _forceScan, 0) == 1) | !ReferenceEquals(_laidOut, window);
-            if (!force && _snapshot is { } current && now - _lastFullScanTick < FullScanIntervalMs
-                && !TaskbarLocator.HasChanged(current))
+            var current = _snapshot;
+            if (!TaskbarScanPolicy.NeedsFullScan(
+                    force,
+                    current is not null,
+                    current?.AnchorCount ?? 0,
+                    now - Volatile.Read(ref _attachedTick),
+                    now - _lastFullScanTick,
+                    () => TaskbarLocator.HasChanged(current!)))
             {
                 return;
             }
@@ -311,6 +315,13 @@ internal sealed class TaskbarMeterController : IDisposable
                 window.UpdateLayout(snapshot);
                 _laidOut = window;
             }
+        }
+#pragma warning disable CA1031 // Callback của Timer: lỗi lạ từ UI Automation không được làm sập cả app (khóa, phím tắt, khay).
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            Log.Warn("Định vị ô chỉ số trên taskbar lỗi: " + ex.Message);
+            Volatile.Write(ref _forceScan, 1);
         }
         finally
         {

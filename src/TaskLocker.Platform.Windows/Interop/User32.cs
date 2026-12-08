@@ -15,6 +15,7 @@ internal static unsafe partial class User32
     internal const long WS_EX_TOOLWINDOW = 0x00000080;
     internal const long WS_EX_APPWINDOW = 0x00040000;
     internal const long WS_EX_NOACTIVATE = 0x08000000;
+    internal const long WS_EX_NOPARENTNOTIFY = 0x00000004;
 
     internal const uint GW_HWNDPREV = 3;
     internal const uint GW_OWNER = 4;
