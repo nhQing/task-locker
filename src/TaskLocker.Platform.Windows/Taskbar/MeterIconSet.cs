@@ -1,20 +1,17 @@
-using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using TaskLocker.Core.Models;
 using TaskLocker.Core.Monitoring;
 
 namespace TaskLocker.Platform.Windows.Taskbar;
 
 /// <summary>
-/// Icon RAM/CPU/App của ô chỉ số, giải mã sẵn ra pixel Pbgra32 ở vài kích thước (100%–200% DPI).
-/// Giải mã bằng WIC (bộ thu nhỏ chất lượng cao) MỘT LẦN trên luồng tạo — luồng của ô chỉ đọc mảng byte,
-/// không cần WPF Dispatcher.
+/// Icon RAM/CPU/App của ô chỉ số, giải mã sẵn bằng WIC (bộ thu nhỏ chất lượng cao) ở vài kích thước
+/// (100%–200% DPI). Ảnh đã Freeze → dùng được trên luồng của ô.
 /// </summary>
 internal sealed class MeterIconSet
 {
     private static readonly int[] Sizes = [16, 20, 24, 28, 32];
 
-    private readonly Dictionary<(MeterIcon Icon, int Size), AppIcon> _icons = [];
+    private readonly Dictionary<(MeterIcon Icon, int Size), BitmapSource> _icons = [];
 
     private MeterIconSet()
     {
@@ -43,14 +40,14 @@ internal sealed class MeterIconSet
         return set;
     }
 
-    /// <summary>Icon nhỏ nhất có cạnh ≥ <paramref name="size"/> (không có thì lớn nhất).</summary>
-    public AppIcon? Get(MeterIcon icon, int size)
+    /// <summary>Icon nhỏ nhất có cạnh ≥ <paramref name="pixels"/> (không có thì lớn nhất).</summary>
+    public BitmapSource? Get(MeterIcon icon, int pixels)
     {
-        var chosen = Sizes.FirstOrDefault(s => s >= size, Sizes[^1]);
+        var chosen = Sizes.FirstOrDefault(s => s >= pixels, Sizes[^1]);
         return _icons.GetValueOrDefault((icon, chosen));
     }
 
-    private static AppIcon Decode(byte[] png, int size)
+    private static BitmapImage Decode(byte[] png, int size)
     {
         using var stream = new MemoryStream(png);
         var image = new BitmapImage();
@@ -61,10 +58,6 @@ internal sealed class MeterIconSet
         image.DecodePixelHeight = size;
         image.EndInit();
         image.Freeze();
-
-        var converted = new FormatConvertedBitmap(image, PixelFormats.Pbgra32, null, 0);
-        var pixels = new byte[size * size * 4];
-        converted.CopyPixels(pixels, size * 4, 0);
-        return new AppIcon(size, size, pixels);
+        return image;
     }
 }

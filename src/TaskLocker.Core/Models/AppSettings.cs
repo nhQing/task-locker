@@ -28,6 +28,9 @@ public sealed class AppSettings
 
     public bool AlwaysOnTop { get; set; } = true;
 
+    /// <summary>Hiện ô chỉ số (RAM, CPU, app, ổ cứng) trên taskbar Windows 11, cạnh ô thời tiết.</summary>
+    public bool ShowTaskbarMeter { get; set; } = true;
+
     public bool ConfirmBeforeCleanup { get; set; } = true;
 
     /// <summary>Chặn Alt+F4 khi cửa sổ đang active thuộc app đã khóa.</summary>

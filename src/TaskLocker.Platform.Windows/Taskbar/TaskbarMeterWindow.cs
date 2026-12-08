@@ -46,6 +46,7 @@ public sealed unsafe class TaskbarMeterWindow : IDisposable
     private nint _tooltip;
     private uint _shellHookMessage;
     private bool _trackingMouse;
+    private bool _hovered;
     private string _lastFrameKey = string.Empty;
     private int _stickyDpi;
     private int _stickyFull;
@@ -248,8 +249,10 @@ public sealed unsafe class TaskbarMeterWindow : IDisposable
 
             Instances.TryRemove(hwnd, out _);
             _hwnd = 0;
-            _renderer?.Dispose();
             _renderer = null;
+
+            // Bộ vẽ WPF đã tạo Dispatcher cho luồng này — dọn nó trước khi luồng kết thúc.
+            System.Windows.Threading.Dispatcher.FromThread(Thread.CurrentThread)?.InvokeShutdown();
             ready.Set();
         }
     }
@@ -344,6 +347,12 @@ public sealed unsafe class TaskbarMeterWindow : IDisposable
             case User32.WM_MOUSEACTIVATE:
                 return User32.MA_NOACTIVATE;
             case User32.WM_MOUSEMOVE:
+                if (!_hovered)
+                {
+                    _hovered = true;
+                    ApplyPending();
+                }
+
                 if (!_trackingMouse)
                 {
                     var track = new User32.TRACKMOUSEEVENT
@@ -362,7 +371,9 @@ public sealed unsafe class TaskbarMeterWindow : IDisposable
                 return 0;
             case User32.WM_MOUSELEAVE:
                 _trackingMouse = false;
+                _hovered = false;
                 HideTooltip();
+                ApplyPending();
                 return 0;
             case User32.WM_LBUTTONUP:
                 HideTooltip();
@@ -441,13 +452,13 @@ public sealed unsafe class TaskbarMeterWindow : IDisposable
             ? [content.Line1, content.Line2]
             : [content.Line1];
         var frameKey = string.Join('|', placement.Mode, placement.Width, snapshot.Height, snapshot.Dpi, _theme,
-            Describe(lines));
+            _hovered, Describe(lines));
         if (frameKey == _lastFrameKey)
         {
             return;
         }
 
-        using var bitmap = _renderer.Render(lines, placement.Width, snapshot.Height, snapshot.Dpi, _theme, _theme.OpaqueBackground, _theme.Background);
+        using var bitmap = _renderer.RenderMeter(lines, placement.Width, snapshot.Height, snapshot.Dpi, _theme, _hovered);
         if (bitmap is not null && Present(hwnd, bitmap, position: null))
         {
             _lastFrameKey = frameKey;
@@ -467,8 +478,8 @@ public sealed unsafe class TaskbarMeterWindow : IDisposable
             _stickyCompact = 0;
         }
 
-        var compact = _renderer!.Measure([content.Line1], dpi);
-        var full = _renderer.Measure([content.Line1, content.Line2], dpi);
+        var compact = _renderer!.MeasureMeter([content.Line1], dpi);
+        var full = _renderer.MeasureMeter([content.Line1, content.Line2], dpi);
         _stickyCompact = Math.Max(_stickyCompact, compact);
         _stickyFull = Math.Max(_stickyFull, full);
         return (_stickyFull, _stickyCompact);
@@ -483,24 +494,18 @@ public sealed unsafe class TaskbarMeterWindow : IDisposable
         }
 
         var dpi = snapshot.Dpi;
-        var padX = Scale(12, dpi);
-        var padY = Scale(8, dpi);
-        List<IReadOnlyList<MeterSegment>> lines =
-            content.Tooltip.Select(t => (IReadOnlyList<MeterSegment>)[new MeterSegment(t, MeterTone.Value)]).ToList();
-        var width = _renderer.Measure(lines, dpi) + (2 * padX);
-        var height = (lines.Count * _renderer.LineHeight(dpi)) + (2 * padY);
+        using var bitmap = _renderer.RenderTooltip(content.Tooltip, dpi, _theme);
+        if (bitmap is null)
+        {
+            return;
+        }
 
-        var x = meter.Left;
+        var (width, height) = (bitmap.Width, bitmap.Height);
+        var x = Math.Max(snapshot.Left, ((meter.Left + meter.Right) / 2) - (width / 2));
         var y = snapshot.Top - height - Scale(8, dpi);
         if (y < 0)
         {
             y = snapshot.Top + snapshot.Height + Scale(8, dpi); // taskbar ở trên cùng
-        }
-
-        using var bitmap = _renderer.Render(lines, width, height, dpi, _theme, opaque: true, _theme.TooltipBackground, padX, Scale(8, dpi));
-        if (bitmap is null)
-        {
-            return;
         }
 
         User32.SetWindowPos(_tooltip, User32.HWND_TOPMOST, x, y, width, height, User32.SWP_NOACTIVATE | User32.SWP_SHOWWINDOW);

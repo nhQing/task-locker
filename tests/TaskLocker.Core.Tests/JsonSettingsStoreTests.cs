@@ -27,6 +27,27 @@ public sealed class JsonSettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void Load_OldFileWithoutShowTaskbarMeter_DefaultsTrue()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(FilePath, """{ "version": 1, "activeProfile": "Mặc định", "guardAltF4": false }""");
+
+        var loaded = new JsonSettingsStore(FilePath).Load();
+
+        Assert.True(loaded.ShowTaskbarMeter);
+        Assert.False(loaded.GuardAltF4); // chứng tỏ file thật sự được đọc
+    }
+
+    [Fact]
+    public void SaveLoad_ShowTaskbarMeterFalse_RoundTrips()
+    {
+        var store = new JsonSettingsStore(FilePath);
+        store.Save(new AppSettings { ShowTaskbarMeter = false });
+
+        Assert.False(store.Load().ShowTaskbarMeter);
+    }
+
+    [Fact]
     public void SaveThenLoad_RoundTripsEverything()
     {
         var store = new JsonSettingsStore(FilePath);
