@@ -30,7 +30,7 @@ Khóa (ghim) các ứng dụng đang chạy trên Windows 10/11 để không b�
 ```powershell
 winget install Microsoft.DotNet.SDK.10        # một lần
 dotnet build
-dotnet test                                    # 128 unit test
+dotnet test                                    # 136 unit test
 dotnet run --project src\TaskLocker.App        # chạy app
 powershell -ExecutionPolicy Bypass -File build\publish.ps1   # test + publish + bộ cài
 ```
@@ -95,7 +95,7 @@ Thêm vào đó: danh sách tiến trình tối quan trọng (csrss, lsass, svch
 ## Kiểm thử
 
 ```powershell
-dotnet test                                                       # 128 unit test
+dotnet test                                                       # 136 unit test
 $probe = ".\tools\TaskLocker.Probe\bin\Debug\net10.0-windows\TaskLocker.Probe.exe"
 & $probe --selftest     # Kiểm thử tích hợp Win32 trên cửa sổ test riêng (không đụng app của bạn)
 & $probe                # Danh sách app (đúng những gì widget hiển thị)
