@@ -12,6 +12,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Chỉ để dùng UIAutomationClient/UIAutomationTypes cho Taskbar/TaskbarLocator (không dùng XAML ở đây). -->
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\TaskLocker.Core\TaskLocker.Core.csproj" />
   </ItemGroup>
 

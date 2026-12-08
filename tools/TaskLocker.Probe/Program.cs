@@ -31,6 +31,16 @@ internal static class Program
 
         Console.OutputEncoding = Encoding.UTF8;
 
+        if (args.Contains("--taskbar-meter"))
+        {
+            return TaskbarProbe.RunMeter(args);
+        }
+
+        if (args.Contains("--taskbar"))
+        {
+            return TaskbarProbe.Dump();
+        }
+
         if (args.Contains("--selftest"))
         {
             return SelfTest.RunAsync().GetAwaiter().GetResult();
